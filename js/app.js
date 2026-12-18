@@ -15,6 +15,7 @@
   var D = null;             // onglet de l'année en cours (lignes, commerciaux, étapes…)
   var etat = { lundi: lundiDe(new Date()), ligne: '', q: '', com: '', tout: false, quand: 'avenir' };
   try { etat.ligne = localStorage.getItem('pmx-planning-ligne') || ''; } catch (e) {}
+  var depuisHub = new URLSearchParams(location.search).get('dossier') || '';   // lien du hub : ?dossier=N
 
   var GROUPES = [['pose', 'Poseurs'], ['prevoir', 'À prévoir'], ['st', 'Sous-traitants'], ['atelier', 'Hors pose'], ['vehicule', 'Véhicules'], ['autre', 'Autres']];
   var TYPES = { mix: 'Enseigne + numérique', ens: 'Enseigne seule', num: 'Numérique seul', pose: 'Pose uniquement', nc: 'Non classé' };
@@ -333,6 +334,13 @@
     var pan = document.querySelector('.panneau'); if (pan) pan.remove();
     var h = location.hash.replace(/^#\/?/, ''), m;
     window.scrollTo(0, 0);
+    if (depuisHub) {   // ouvre le chantier à venir (sinon le plus récent) qui porte ce n° de dossier
+      var n = depuisHub; depuisHub = '';
+      var l = tousChantiers().filter(function (c) { return c.dossier === n; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      var x = l.filter(function (c) { return c.date >= aujYmd(); })[0] || l[l.length - 1];
+      if (x) { etat.lundi = lundiDe(deYmd(x.date)); history.replaceState(null, '', location.pathname + '#/' + profil().onglets[0]); route(); return fiche(cleCh(x)); }
+      toast('Dossier ' + n + ' : aucune pose au planning');
+    }
     if ((m = h.match(/^chantier\/(.+)$/))) { history.replaceState(null, '', '#/' + profil().onglets[0]); route(); return fiche(decodeURIComponent(m[1])); }
     if (h === 'moi') return ecranMoi();
     if (profil().onglets.indexOf(h) < 0) { h = profil().onglets[0]; history.replaceState(null, '', '#/' + h); }
