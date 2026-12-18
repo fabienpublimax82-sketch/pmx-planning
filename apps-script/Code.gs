@@ -8,7 +8,7 @@
    Installation : voir README du dépôt (déployer en « Application Web »,
    exécuter en tant que : moi, accès : tout le monde), puis coller l'adresse /exec
    dans js/config.js (API).
-   Propriétés du script à créer : CODE (code d'accès donné aux équipes) et CLASSEUR_ID
+   Propriétés du script à créer : CODE (lecture seule, tout le monde), CODE_EDITION (Cyril) et CLASSEUR_ID
    (identifiant du planning, la partie entre /d/ et /edit dans son adresse).
    ===================================================================== */
 
@@ -32,20 +32,28 @@ var ABSENCE = /^\s*(arr[eê]t|cong[ée]s?|absent|[ée]cole|maladie|malade|f[ée]
 function doGet(e) {
   var p = (e && e.parameter) || {};
   try {
-    if (!jetonOk(p.j)) return json({ error: 'code' });
-    if (p.a === 'init') return json(lirePlanning(+p.annee || new Date().getFullYear()));
+    var role = roleDe(p.j);
+    if (!role) return json({ error: 'code' });
+    if (p.a === 'init') { var d = lirePlanning(+p.annee || new Date().getFullYear()); d.role = role; return json(d); }
     return json({ error: 'action inconnue' });
   } catch (err) { return json({ error: String(err && err.message || err) }); }
 }
-// Lecture seule : toute écriture est refusée tant que la phase 2 n'est pas décidée.
-function doPost() { return json({ error: 'Lecture seule : le planning se modifie encore dans le tableur.' }); }
+// Écriture refusée tant que la phase 2 n'est pas décidée (accord du propriétaire du tableur).
+function doPost() { return json({ error: 'Écriture pas encore branchée : le planning se modifie encore dans le tableur.' }); }
 
 function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-function jetonOk(j) {
-  var code = PropertiesService.getScriptProperties().getProperty('CODE') || '';
-  if (!code || !j) return false;
+// Deux codes : CODE (lecture seule, tout le monde) et CODE_EDITION (Cyril).
+function roleDe(j) {
+  if (!j) return '';
+  var pr = PropertiesService.getScriptProperties();
+  if (empreinte(pr.getProperty('CODE_EDITION')) === j) return 'edition';
+  if (empreinte(pr.getProperty('CODE')) === j) return 'lecture';
+  return '';
+}
+function empreinte(code) {
+  if (!code) return '-';
   var h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, SEL + code.normalize('NFC'), Utilities.Charset.UTF_8);
-  return h.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('') === j;
+  return h.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
 }
 
 function lirePlanning(annee) {

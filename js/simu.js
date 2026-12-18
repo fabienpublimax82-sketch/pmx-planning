@@ -9,12 +9,12 @@
      absences   [{ nom, date, motif, ligne? }]
    Noms des poseurs et des lignes = ceux du tableur. Clients, villes, n° de dossier
    et personnel = FICTIFS. Rien n'est lu ni écrit dans le vrai planning.
-   Code de démo : 1234.
+   Codes de démo : 1234 = lecture seule, 5678 = édition (simulée, gardée dans ce navigateur).
    ===================================================================== */
 (function () {
   'use strict';
 
-  var CODE_DEMO = '1234';
+  var CODE_DEMO = '1234', CODE_EDITION = '5678';   // lecture seule / édition (Cyril)
   var LIGNES = [
     ['r4', 'MERIS', 'pose'], ['r6', 'Mirsad', 'pose'], ['r8', '?', 'pose'], ['r10', '?', 'pose'], ['r12', 'MANU', 'pose'],
     ['r14', 'à prévoir', 'prevoir'],
@@ -116,15 +116,39 @@
       return [].map.call(new Uint8Array(h), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
     });
   }
-  var cache = {};
-  function get(params, jeton) {
-    return hacher(CODE_DEMO).then(function (bon) {
-      if (jeton !== bon) { var e = new Error('Code refusé'); e.code = 'code'; throw e; }
-      var an = +params.annee || new Date().getFullYear();
-      return JSON.parse(JSON.stringify(cache[an] || (cache[an] = generer(an))));
+  /* données de démo : générées une fois, puis gardées dans CE navigateur avec les modifications du mode édition */
+  var CLE = 'pmx-planning-simu-';
+  function donnees(an) {
+    var d; try { d = JSON.parse(localStorage.getItem(CLE + an)); } catch (e) {}
+    return d || generer(an);
+  }
+  function garder(d) { try { localStorage.setItem(CLE + d.annee, JSON.stringify(d)); } catch (e) {} }
+  function role(jeton) {
+    return Promise.all([hacher(CODE_DEMO), hacher(CODE_EDITION)]).then(function (h) {
+      if (jeton === h[1]) return 'edition'; if (jeton === h[0]) return 'lecture';
+      var e = new Error('Code refusé'); e.code = 'code'; throw e;
     });
   }
-  function post() { return Promise.reject(new Error('Lecture seule : le planning se modifie encore dans le tableur.')); }
+  function get(params, jeton) {
+    return role(jeton).then(function (r) {
+      var d = donnees(+params.annee || new Date().getFullYear()); d.role = r; return d;
+    });
+  }
+  /* mode édition simulé : { a: 'enregistrer', annee, chantier } ou { a: 'supprimer', annee, id } */
+  function post(o) {
+    return role(o.j).then(function (r) {
+      if (r !== 'edition') throw new Error('Lecture seule : il faut le code édition.');
+      var d = donnees(+o.annee);
+      if (o.a === 'supprimer') d.chantiers = d.chantiers.filter(function (c) { return c.id !== o.id; });
+      else if (o.a === 'enregistrer') {
+        var c = o.chantier, i = -1;
+        d.chantiers.forEach(function (x, k) { if (x.id === c.id) i = k; });
+        if (i < 0) { c.id = 'n' + Date.now().toString(36); d.chantiers.push(c); } else d.chantiers[i] = c;
+      } else throw new Error('Action inconnue');
+      garder(d); d.role = r; return d;
+    });
+  }
+  function remettreAZero() { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(CLE) === 0) localStorage.removeItem(k); }); }
 
-  window.PMX_SIMU = { CODE: CODE_DEMO, get: get, post: post, PROFILS: ['Bureau', 'Poseur', 'Commercial', 'Atelier'] };
+  window.PMX_SIMU = { CODE: CODE_DEMO, CODE_EDITION: CODE_EDITION, get: get, post: post, remettreAZero: remettreAZero };
 })();
