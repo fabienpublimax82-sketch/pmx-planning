@@ -10,7 +10,7 @@ Noms des poseurs et des lignes = ceux du tableur ; clients, villes, n° de dossi
 
 ## Branchement (plus tard)
 1. Nouveau projet Apps Script (compte qui a au moins la lecture du planning), coller `apps-script/Code.gs`.
-2. Propriétés du script : `CODE` = code d'accès des équipes.
+2. Propriétés du script : `CODE` = code d'accès des équipes, `CLASSEUR_ID` = identifiant du planning.
 3. Déployer > Application Web, exécuter en tant que : moi, accès : tout le monde. Copier l'adresse `/exec`
    dans `js/config.js` (API).
 

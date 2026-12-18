@@ -8,10 +8,11 @@
    Installation : voir README du dépôt (déployer en « Application Web »,
    exécuter en tant que : moi, accès : tout le monde), puis coller l'adresse /exec
    dans js/config.js (API).
-   Propriétés du script à créer : CODE (code d'accès donné aux équipes).
+   Propriétés du script à créer : CODE (code d'accès donné aux équipes) et CLASSEUR_ID
+   (identifiant du planning, la partie entre /d/ et /edit dans son adresse).
    ===================================================================== */
 
-var CLASSEUR_ID = '19bvnw41Ssw9Q7GqCj7vmBxP0kuLKXN8pjDNTzEtuukQ';
+// Identifiant du classeur : propriété du script CLASSEUR_ID (pas écrit ici : dépôt public).
 var SEL = 'pmx-planning|';
 
 /* ---------- réglages du classeur (repris du tableur, à ajuster s'il change) ---------- */
@@ -50,7 +51,7 @@ function jetonOk(j) {
 function lirePlanning(annee) {
   var cache = CacheService.getScriptCache(), cle = 'planning-' + annee, c = cache.get(cle);
   if (c) return JSON.parse(c);
-  var ss = SpreadsheetApp.openById(CLASSEUR_ID);
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('CLASSEUR_ID'));
   var f = ss.getSheetByName(String(annee));
   if (!f) throw new Error('Onglet ' + annee + ' introuvable');
   var r = f.getDataRange();
